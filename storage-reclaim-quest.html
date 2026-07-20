@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Storage Reclaim — Maintenance Quest</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --bg: #0c1118;
+    --panel: #131a24;
+    --panel-edge: #1d2733;
+    --reclaim: #5ee6a8;
+    --reclaim-dim: #2c5c4a;
+    --warn: #ffb14e;
+    --text: #dfe6ee;
+    --muted: #7c8a9a;
+    --gauge-track: #1a2330;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: var(--bg);
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(94,230,168,0.06), transparent 45%),
+      radial-gradient(circle at 85% 100%, rgba(255,177,78,0.05), transparent 40%);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    padding: 28px 16px 80px;
+    display:flex;
+    justify-content:center;
+  }
+
+  .app{ width:100%; max-width: 560px; }
+
+  /* ---------- HEADER ---------- */
+  header{ margin-bottom: 22px; }
+  .eyebrow{
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    color: var(--reclaim);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:6px;height:6px;border-radius:50%;
+    background:var(--reclaim);
+    box-shadow:0 0 8px var(--reclaim);
+  }
+  h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size: 28px;
+    margin: 0 0 6px;
+    line-height:1.15;
+    letter-spacing:-0.01em;
+  }
+  .sub{ color: var(--muted); font-size: 13px; line-height:1.5; max-width: 46ch; }
+
+  /* ---------- TANK / SIGNATURE GAUGE ---------- */
+  .tank-wrap{
+    background: var(--panel);
+    border:1px solid var(--panel-edge);
+    border-radius: 14px;
+    padding: 20px;
+    margin: 22px 0 18px;
+    position:relative;
+    overflow:hidden;
+  }
+  .tank-top{
+    display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px;
+  }
+  .tank-label{ font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); }
+  .tank-amount{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size: 22px;
+    color: var(--reclaim);
+    font-variant-numeric: tabular-nums;
+  }
+  .tank-amount span{ font-size:13px; color:var(--muted); font-family:'JetBrains Mono',monospace; font-weight:400; }
+
+  .device{
+    width:100%;
+    height:46px;
+    background: var(--gauge-track);
+    border-radius:8px;
+    border:1px solid var(--panel-edge);
+    overflow:hidden;
+    position:relative;
+  }
+  .device-fill{
+    height:100%;
+    width:0%;
+    background: linear-gradient(90deg, var(--reclaim-dim), var(--reclaim));
+    transition: width 900ms cubic-bezier(.22,1,.36,1);
+    position:relative;
+  }
+  .device-fill::after{
+    content:"";
+    position:absolute; inset:0;
+    background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.06) 0 8px, transparent 8px 16px);
+  }
+  .device-ticks{
+    display:flex; justify-content:space-between;
+    margin-top:6px; font-size:10px; color: var(--muted);
+  }
+
+  .level-pill{
+    position:absolute; top:18px; right:20px;
+    font-size:11px; color: var(--warn);
+    background: rgba(255,177,78,0.1);
+    border:1px solid rgba(255,177,78,0.3);
+    padding: 3px 9px; border-radius: 20px;
+    letter-spacing:0.05em;
+  }
+
+  /* ---------- SECTIONS ---------- */
+  .section-title{
+    font-family:'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight:700;
+    color: var(--text);
+    margin: 26px 0 10px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .section-title .count{
+    font-family:'JetBrains Mono', monospace;
+    font-weight:400;
+    font-size:11px;
+    color: var(--muted);
+  }
+
+  .quest-list{ display:flex; flex-direction:column; gap:8px; }
+
+  .quest{
+    background: var(--panel);
+    border:1px solid var(--panel-edge);
+    border-radius: 10px;
+    padding: 13px 14px;
+    display:flex;
+    align-items:flex-start;
+    gap:12px;
+    cursor:pointer;
+    transition: border-color 160ms ease, transform 120ms ease, background 160ms ease;
+    user-select:none;
+  }
+  .quest:hover{ border-color:#2a3848; }
+  .quest:active{ transform: scale(0.99); }
+
+  .quest.done{
+    background: rgba(94,230,168,0.05);
+    border-color: var(--reclaim-dim);
+  }
+
+  .checkbox{
+    width:20px; height:20px; min-width:20px;
+    border-radius:6px;
+    border:1.5px solid #3a4756;
+    margin-top:1px;
+    display:flex; align-items:center; justify-content:center;
+    transition: all 160ms ease;
+  }
+  .quest.done .checkbox{
+    background: var(--reclaim);
+    border-color: var(--reclaim);
+  }
+  .checkbox svg{ width:12px; height:12px; opacity:0; transition: opacity 120ms ease; }
+  .quest.done .checkbox svg{ opacity:1; }
+
+  .quest-body{ flex:1; }
+  .quest-title{ font-size: 13.5px; color: var(--text); line-height:1.4; }
+  .quest.done .quest-title{ color: var(--muted); text-decoration: line-through; text-decoration-color:#3a4756; }
+  .quest-meta{ font-size: 11px; color: var(--muted); margin-top:3px; }
+
+  /* ---------- WIN STATE ---------- */
+  .win-banner{
+    display:none;
+    margin-top: 22px;
+    padding: 20px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(94,230,168,0.12), rgba(94,230,168,0.02));
+    border: 1px solid var(--reclaim-dim);
+    text-align:center;
+  }
+  .win-banner.show{ display:block; animation: pop 480ms cubic-bezier(.22,1,.36,1); }
+  @keyframes pop{ from{ opacity:0; transform: translateY(8px) scale(0.98);} to{opacity:1; transform:none;} }
+  .win-banner .trophy{ font-size: 30px; margin-bottom:8px; }
+  .win-banner h2{
+    font-family:'Space Grotesk', sans-serif; font-size:18px; margin:0 0 4px; color: var(--reclaim);
+  }
+  .win-banner p{ font-size:12.5px; color: var(--muted); margin:0; line-height:1.5; }
+
+  footer{
+    margin-top:30px;
+    font-size:11px;
+    color: var(--muted);
+    text-align:center;
+    line-height:1.6;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .device-fill, .win-banner.show{ transition:none; animation:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="eyebrow">Maintenance Quest</div>
+    <h1>Storage Reclaim</h1>
+    <div class="sub">Clear out what's eating your space. Check off each task as you go — your device gauge fills up as you reclaim room.</div>
+  </header>
+
+  <div class="tank-wrap">
+    <div class="level-pill" id="levelPill">LV.1 · TIDY</div>
+    <div class="tank-top">
+      <div class="tank-label">Reclaimed so far</div>
+      <div class="tank-amount" id="amountText">0<span>/8 done</span></div>
+    </div>
+    <div class="device">
+      <div class="device-fill" id="deviceFill"></div>
+    </div>
+    <div class="device-ticks"><span>just started</span><span>full sweep</span></div>
+  </div>
+
+  <div class="section-title">Core tasks <span class="count" id="coreCount">0/4 complete</span></div>
+  <div class="quest-list" id="coreList"></div>
+
+  <div class="section-title">If space runs low again, check these next <span class="count" id="bonusCount">0/4 complete</span></div>
+  <div class="quest-list" id="bonusList"></div>
+
+  <div class="win-banner" id="winBanner">
+    <div class="trophy">🏆</div>
+    <h2>Sweep complete — full clear</h2>
+    <p>Every task checked off. No reset required, just a tidier phone.</p>
+  </div>
+
+  <footer>Progress isn't saved between visits — finish your sweep in one sitting.</footer>
+</div>
+
+<script>
+  const coreTasks = [
+    { title: "Empty the Gallery trash", meta: "Recently deleted photos & videos still take up space" },
+    { title: "Delete large downloads you're done with", meta: "PDFs, installers, exported files" },
+    { title: "Review WhatsApp & WhatsApp Business media", meta: "Auto-saved photos and videos pile up fast" },
+    { title: "Uninstall apps you no longer use", meta: "Dormant apps still hold their data" },
+  ];
+
+  const bonusTasks = [
+    { title: "WhatsApp / WhatsApp Business media", meta: "Worth a second pass if space gets tight again" },
+    { title: "Videos recorded by the camera", meta: "Especially long or duplicate clips" },
+    { title: "Offline downloads", meta: "YouTube, Netflix, Spotify saved-for-offline files" },
+    { title: "Large apps with accumulated user data", meta: "Games and media apps grow caches over time" },
+  ];
+
+  const state = { core: new Array(coreTasks.length).fill(false), bonus: new Array(bonusTasks.length).fill(false) };
+  const TOTAL_TASKS = coreTasks.length + bonusTasks.length;
+
+  function checkSvg(){
+    return '<svg viewBox="0 0 16 16" fill="none"><path d="M3 8.5L6.2 11.5L13 4.5" stroke="#0c1118" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
+  function renderList(container, tasks, key, bonus){
+    container.innerHTML = "";
+    tasks.forEach((task, i) => {
+      const el = document.createElement("div");
+      el.className = "quest" + (bonus ? " bonus" : "");
+      el.innerHTML = `
+        <div class="checkbox">${checkSvg()}</div>
+        <div class="quest-body">
+          <div class="quest-title">${task.title}</div>
+          <div class="quest-meta">${task.meta}</div>
+        </div>
+      `;
+      el.addEventListener("click", () => {
+        state[key][i] = !state[key][i];
+        update();
+      });
+      container.appendChild(el);
+    });
+  }
+
+  function update(){
+    renderList(document.getElementById("coreList"), coreTasks, "core", false);
+    renderList(document.getElementById("bonusList"), bonusTasks, "bonus", true);
+
+    // re-mark done state after re-render (since innerHTML rebuilt)
+    [...document.querySelectorAll("#coreList .quest")].forEach((el,i)=> el.classList.toggle("done", state.core[i]));
+    [...document.querySelectorAll("#bonusList .quest")].forEach((el,i)=> el.classList.toggle("done", state.bonus[i]));
+
+    const coreDone = state.core.filter(Boolean).length;
+    const bonusDone = state.bonus.filter(Boolean).length;
+    document.getElementById("coreCount").textContent = `${coreDone}/${coreTasks.length} complete`;
+    document.getElementById("bonusCount").textContent = `${bonusDone}/${bonusTasks.length} complete`;
+
+    const totalDone = coreDone + bonusDone;
+    const pct = Math.min(100, (totalDone / TOTAL_TASKS) * 100);
+    document.getElementById("deviceFill").style.width = pct + "%";
+    document.getElementById("amountText").innerHTML = totalDone + `<span>/${TOTAL_TASKS} done</span>`;
+
+    let level = 1, label = "TIDY";
+    if (pct >= 100) { level = 4; label = "DECLUTTER MASTER"; }
+    else if (pct >= 60) { level = 3; label = "STREAMLINED"; }
+    else if (pct >= 25) { level = 2; label = "DECLUTTERING"; }
+    document.getElementById("levelPill").textContent = `LV.${level} · ${label}`;
+
+    document.getElementById("winBanner").classList.toggle("show", pct >= 100);
+  }
+
+  update();
+</script>
+
+</body>
+</html>
